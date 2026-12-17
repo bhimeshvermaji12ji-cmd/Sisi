@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carnation — 3D study</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}
+</script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080909;color:#ddd;font-family:Georgia,serif}canvas{display:block}#hud{position:fixed;left:22px;top:20px;pointer-events:none}#hud h1{font-weight:400;font-size:17px;letter-spacing:.14em;margin:0 0 6px}#hud p{font:10px/1.5 ui-monospace,monospace;letter-spacing:.12em;color:#7e8982;margin:0}#hint{position:fixed;bottom:18px;left:22px;font:10px ui-monospace,monospace;letter-spacing:.08em;color:#69716d}#reset{position:fixed;right:20px;top:18px;background:none;border:1px solid #39413c;color:#9aa39d;padding:7px 10px;font:10px ui-monospace,monospace;letter-spacing:.08em;cursor:pointer}#reset:hover{border-color:#a4b0a7;color:#fff}#load{position:fixed;inset:0;display:grid;place-items:center;background:#080909;color:#aaa;font:11px ui-monospace,monospace;letter-spacing:.14em}
+</style>
+
+</head>
+<body><div id="load">GROWING THE MODEL…</div><div id="hud"><h1>DIANTHUS CARYOPHYLLUS</h1><p>GARDEN CARNATION · 3D STUDY</p></div><button id="reset">RESET VIEW</button><div id="hint">DRAG TO ORBIT · SCROLL TO ZOOM</div>
+<script type="module">
+const loader=document.getElementById('load');
+function showLoadError(err){loader.style.whiteSpace='pre-wrap';loader.style.padding='28px';loader.style.textAlign='center';loader.textContent='3D LIBRARY FAILED TO LOAD\n\nCheck your internet connection, then refresh this page.\n\n'+(err?.message||String(err));}
+let THREE, OrbitControls;
+try {
+  try {
+    THREE=await import('https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js');
+    ({OrbitControls}=await import('https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/controls/OrbitControls.js'));
+  } catch(firstError) {
+    THREE=await import('https://unpkg.com/three@0.161.0/build/three.module.js');
+    ({OrbitControls}=await import('https://unpkg.com/three@0.161.0/examples/jsm/controls/OrbitControls.js'));
+  }
+} catch(err) { showLoadError(err); throw err; }
+
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x080909);scene.fog=new THREE.Fog(0x080909,8,18);
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,100);camera.position.set(5.7,5.3,8.5);
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch(err){showLoadError(err);throw err;}renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.05,0);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=4;controls.maxDistance=14;controls.maxPolarAngle=Math.PI*.88;
+scene.add(new THREE.HemisphereLight(0xd9e5dc,0x282019,1.45));const key=new THREE.DirectionalLight(0xffe6d8,3.1);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);const rim=new THREE.DirectionalLight(0xb4c7ff,1.8);rim.position.set(-5,4,-4);scene.add(rim);const fill=new THREE.PointLight(0xff5470,1.0,9);fill.position.set(0,4,3);scene.add(fill);
+const flower=new THREE.Group();scene.add(flower);
+const mat=(color,rough=.7)=>new THREE.MeshStandardMaterial({color,roughness:rough,side:THREE.DoubleSide});
+const stemMat=mat(0x426a43),leafMat=mat(0x426b43),veinMat=mat(0x78905b),calyxMat=mat(0x55764a),petalMats=[0x9f183b,0xb51e48,0xc52b55,0x8e1537,0xd13c61].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82,side:THREE.DoubleSide}));
+// One continuous, gently bowed stem terminating inside the flower's green receptacle.
+const stemCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(.045,.8,-.015),new THREE.Vector3(-.025,1.65,.02),new THREE.Vector3(.035,2.5,.0),new THREE.Vector3(0,3.48,0)]);
+const stemGeo=new THREE.TubeGeometry(stemCurve,64,.047,10,false);const stem=new THREE.Mesh(stemGeo,stemMat);stem.castShadow=true;flower.add(stem);
+// pointed leaf surface, grown from the stem rather than floating beside it
+function makeLeaf(origin,dir,len,width){const g=new THREE.BufferGeometry(),v=[],idx=[];const N=24,M=10;const d=new THREE.Vector3(...dir).normalize(),side=new THREE.Vector3(-d.z,0,d.x).normalize();for(let i=0;i<=N;i++){let t=i/N;for(let j=0;j<=M;j++){let s=j/M*2-1;let w=width*Math.pow(Math.sin(Math.PI*t),.8)*(1-.18*t);let p=new THREE.Vector3(...origin).addScaledVector(d,len*t).addScaledVector(side,s*w);p.y+=.11*Math.sin(Math.PI*t)+.055*(1-s*s)*Math.sin(Math.PI*t);v.push(p.x,p.y,p.z);}}for(let i=0;i<N;i++)for(let j=0;j<M;j++){let a=i*(M+1)+j,b=a+M+1;idx.push(a,b,a+1,b,b+1,a+1)}g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const mesh=new THREE.Mesh(g,leafMat);mesh.castShadow=true;mesh.receiveShadow=true;flower.add(mesh);const pts=[];for(let i=0;i<=20;i++){let t=i/20;pts.push(new THREE.Vector3(...origin).addScaledVector(d,len*t).add(new THREE.Vector3(0,.11*Math.sin(Math.PI*t)+.06*Math.sin(Math.PI*t),0)))}const vein=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.008,5,false),veinMat);flower.add(vein)}
+makeLeaf([.01,.55,0],[.9,.35,.25],1.18,.19);makeLeaf([.02,1.15,.01],[-.85,.38,.42],1.12,.18);makeLeaf([-.01,1.85,0],[.75,.42,-.5],.98,.16);makeLeaf([.02,2.35,0],[-.72,.48,-.35],.8,.14);
+// Sepals form a connected green cup directly around the base of the bloom.
+const centerY=3.48;const receptacle=new THREE.Mesh(new THREE.SphereGeometry(.28,24,16),calyxMat);receptacle.position.y=centerY+.06;receptacle.scale.set(1,.55,1);receptacle.castShadow=true;flower.add(receptacle);
+for(let i=0;i<9;i++){let a=i*Math.PI*2/9;const shape=new THREE.Shape();shape.moveTo(0,0);shape.quadraticCurveTo(.16,.28,.02,.68);shape.quadraticCurveTo(-.09,.45,-.11,.12);shape.closePath();const geo=new THREE.ShapeGeometry(shape,12);const mesh=new THREE.Mesh(geo,calyxMat);mesh.position.set(Math.cos(a)*.08,centerY+.12,Math.sin(a)*.08);mesh.rotation.y=-a;mesh.rotation.x=-.23;mesh.scale.set(.8,.85,.8);flower.add(mesh)}
+// Individual curved, ruffled petal meshes. Each has a real surface in 3D space.
+function petal(layer,index,count){const angle=index/count*Math.PI*2+layer*.19;const length=[.68,.84,.92,.77][layer]*(.9+Math.random()*.18);const baseR=[.08,.13,.18,.23][layer];const half=[.24,.29,.32,.28][layer];const tilt=[.42,.28,.13,.02][layer];const phase=Math.random()*6.28;const N=26,M=18;const positions=[],uv=[],indices=[];
+for(let i=0;i<=N;i++){const t=i/N;const r=baseR+length*t;const w=Math.pow(Math.sin(Math.PI*(.06+.94*t)),.55);for(let j=0;j<=M;j++){const s=j/M*2-1;const ripple=Math.sin(s*8.5+phase+t*5.2)*.045+Math.sin(s*15+phase*1.7)*.018;const edge=1+(.14*Math.sin(s*7+phase)+.07*Math.sin(s*13+phase*.7))*Math.pow(t,2);const a=angle+s*half*w*edge;const rr=r+(.035*Math.sin(s*9+phase)+.018*Math.sin(s*17+phase))*Math.pow(t,2);const rise=tilt*t+.13*Math.sin(Math.PI*t)+.11*t*t+Math.max(0,Math.abs(s)-.68)*.25+ ripple*Math.pow(t,2);const x=Math.cos(a)*rr,z=Math.sin(a)*rr;const y=centerY+.14+rise+Math.sin(s*7+phase)*.025*t;positions.push(x,y,z);uv.push(t,j/M)}} 
+for(let i=0;i<N;i++)for(let j=0;j<M;j++){let a=i*(M+1)+j,b=a+M+1;indices.push(a,b,a+1,b,b+1,a+1)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,petalMats[(index+layer*2)%petalMats.length]);mesh.castShadow=true;mesh.receiveShadow=true;flower.add(mesh)}
+for(let l=0;l<4;l++){const n=[13,15,17,15][l];for(let i=0;i<n;i++)petal(l,i,n)}
+// Fine central folds add depth without hiding the layered petal structure.
+const core=new THREE.Mesh(new THREE.SphereGeometry(.22,20,14),petalMats[1]);core.position.y=centerY+.25;core.scale.set(1,.48,1);flower.add(core);
+// Ground shadow catcher
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x090b0a,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.035;ground.receiveShadow=true;scene.add(ground);
+const baseCam=camera.position.clone();document.getElementById('reset').onclick=()=>{camera.position.copy(baseCam);controls.target.set(0,2.05,0);controls.update()};document.getElementById('load').remove();
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();flower.rotation.y=Math.sin(t*.22)*.035;flower.rotation.z=Math.sin(t*.3)*.008;controls.update();renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
